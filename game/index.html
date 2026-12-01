@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Broadside Brig — a pirate trading &amp; cannon game</title>
+<style>
+  :root{
+    --sea:#0d2b33; --sea2:#123a45; --ink:#12212b; --parchment:#e8d5a8;
+    --parchment2:#d9c28a; --brass:#c9a227; --brass2:#8f7114; --crimson:#b3392e;
+    --teal:#2e7d8c; --foam:#cfe8e4;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:#07181d;color:var(--parchment);
+    font-family:Georgia,'Times New Roman',serif;overflow:hidden;height:100%}
+  #wrap{position:relative;width:100vw;height:100vh}
+  canvas{display:block;width:100%;height:100%;background:var(--sea)}
+  .panel{position:absolute;background:linear-gradient(160deg,rgba(232,213,168,.96),rgba(217,194,138,.96));
+    color:var(--ink);border:2px solid var(--brass2);border-radius:6px;
+    box-shadow:0 6px 24px rgba(0,0,0,.45), inset 0 0 0 1px rgba(143,113,20,.35);
+    padding:10px 14px}
+  .panel h3{margin:0 0 6px;font-size:15px;letter-spacing:.06em;color:#5c4303;
+    border-bottom:1px solid rgba(143,113,20,.5);padding-bottom:4px}
+  #hud{top:12px;left:12px;min-width:230px}
+  #hud .row{display:flex;justify-content:space-between;gap:16px;font-size:14px;line-height:1.55}
+  #hud .row b{font-variant-numeric:tabular-nums}
+  .bar{height:9px;background:rgba(18,33,43,.25);border:1px solid rgba(18,33,43,.5);border-radius:4px;overflow:hidden;margin:3px 0 6px}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,#7a4a12,#c9a227);width:100%}
+  .bar.hull>i{background:linear-gradient(90deg,#7e241b,#b3392e)}
+  #compass{top:12px;right:12px;text-align:center;min-width:150px}
+  #compass .wind{font-size:22px;line-height:1}
+  #compass .lbl{font-size:12px;letter-spacing:.08em;color:#5c4303}
+  #objective{bottom:12px;left:12px;max-width:340px;font-size:14px;line-height:1.5}
+  #objective b{color:#7a4a12}
+  #controls{bottom:12px;right:12px;font-size:12.5px;line-height:1.6;text-align:right}
+  #controls kbd{background:#12212b;color:var(--parchment);border-radius:3px;padding:0 5px;
+    font-family:ui-monospace,Menlo,monospace;font-size:11.5px}
+  #banner{position:absolute;top:18%;left:50%;transform:translateX(-50%);text-align:center;
+    pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+  #banner .big{font-size:52px;letter-spacing:.04em;color:var(--parchment)}
+  #banner .sub{font-size:17px;color:var(--foam);margin-top:6px}
+  #toast{position:absolute;bottom:110px;left:50%;transform:translateX(-50%);
+    background:rgba(18,33,43,.88);color:var(--parchment);border:1px solid var(--brass);
+    border-radius:6px;padding:8px 16px;font-size:15px;opacity:0;transition:opacity .25s;pointer-events:none}
+  #trade{top:50%;left:50%;transform:translate(-50%,-50%);width:460px;display:none}
+  #trade table{width:100%;border-collapse:collapse;font-size:14px}
+  #trade th,#trade td{padding:4px 6px;text-align:right}
+  #trade th:first-child,#trade td:first-child{text-align:left}
+  #trade th{border-bottom:1px solid rgba(143,113,20,.6);color:#5c4303;font-size:12px;letter-spacing:.05em}
+  #trade button{background:#12212b;color:var(--parchment);border:1px solid var(--brass2);
+    border-radius:4px;padding:2px 10px;font-family:inherit;font-size:13px;cursor:pointer}
+  #trade button:hover{background:#1d3a4a}
+  #trade button:disabled{opacity:.4;cursor:default}
+  #trade .foot{display:flex;justify-content:space-between;margin-top:10px;font-size:14px}
+  #trade .close{margin-top:8px;width:100%;padding:6px}
+  #end{top:50%;left:50%;transform:translate(-50%,-50%);width:420px;display:none;text-align:center}
+  #end h2{margin:4px 0 8px;font-size:30px;color:#5c4303}
+  #end p{font-size:15px;line-height:1.6;margin:6px 0}
+  #end button{background:#7a4a12;color:#fff7e0;border:1px solid var(--brass2);border-radius:5px;
+    padding:8px 22px;font-family:inherit;font-size:15px;cursor:pointer;margin-top:8px}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720"></canvas>
+
+  <div id="hud" class="panel">
+    <h3>⚓ BRIG “GILDED WAKE”</h3>
+    <div class="row"><span>Doubloons</span><b id="h-gold">120</b></div>
+    <div class="row"><span>Hull</span><b id="h-hull">100</b></div>
+    <div class="bar hull"><i id="h-hullbar"></i></div>
+    <div class="row"><span>Crew</span><b id="h-crew">14</b></div>
+    <div class="row"><span>Cargo hold</span><b id="h-cargo">0 / 40</b></div>
+    <div class="row"><span>Speed</span><b id="h-speed">0 kn</b></div>
+    <div class="row"><span>Broadside</span><b id="h-reload">ready</b></div>
+  </div>
+
+  <div id="compass" class="panel">
+    <div class="lbl">WIND</div>
+    <div class="wind" id="c-arrow">➤</div>
+    <div class="lbl" id="c-dir">from the west</div>
+  </div>
+
+  <div id="objective" class="panel">
+    <b>Captain’s orders:</b> bank <b>1,200 doubloons</b> by trading cargo between
+    ports and taking prizes from rival sails. Mind your hull — the deep takes the careless.
+  </div>
+
+  <div id="controls" class="panel">
+    <kbd>W</kbd>/<kbd>S</kbd> sails · <kbd>A</kbd>/<kbd>D</kbd> rudder<br>
+    <kbd>Mouse</kbd> aim · <kbd>Space</kbd>/<kbd>Click</kbd> broadside<br>
+    <kbd>E</kbd> dock &amp; trade · <kbd>R</kbd> restart · <kbd>M</kbd> mute
+  </div>
+
+  <div id="banner"><div class="big" id="b-title">BROADSIDE BRIG</div>
+    <div class="sub" id="b-sub">Press any key to set sail</div></div>
+
+  <div id="toast"></div>
+
+  <div id="trade" class="panel">
+    <h3 id="t-port">Port</h3>
+    <table>
+      <thead><tr><th>Goods</th><th>Price</th><th>Aboard</th><th></th><th></th></tr></thead>
+      <tbody id="t-rows"></tbody>
+    </table>
+    <div class="foot"><span id="t-gold"></span><span id="t-hold"></span></div>
+    <div class="foot"><button id="t-repair">Repair hull (2 / pt)</button>
+      <button id="t-hire">Hire crew (25 each)</button></div>
+    <button class="close" id="t-close">Cast off (E)</button>
+  </div>
+
+  <div id="end" class="panel">
+    <h2 id="e-title">Victory</h2>
+    <p id="e-text"></p>
+    <button id="e-again">Sail again (R)</button>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
