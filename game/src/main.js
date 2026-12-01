@@ -370,7 +370,13 @@ function update(dt) {
     if (G.mode === 'play') {
       const dx = s.x - e.x, dy = s.y - e.y;
       const dist = Math.hypot(dx, dy);
-      const want = dist > 300 ? Math.atan2(dy, dx) : Math.atan2(dy, dx) + Math.PI / 2.2; // close, then present broadside
+      let want = dist > 300 ? Math.atan2(dy, dx) : Math.atan2(dy, dx) + Math.PI / 2.2; // close, then present broadside
+      // keep off the reefs: veer away from any island close ahead
+      for (const isl of G.islands) {
+        const idx = e.x - isl.x, idy = e.y - isl.y;
+        const id = Math.hypot(idx, idy);
+        if (id < isl.r + 130) want = Math.atan2(idy, idx) + 0.6;
+      }
       let rel = Math.atan2(Math.sin(want - e.heading), Math.cos(want - e.heading));
       const steer = Math.max(-1, Math.min(1, rel * 1.6));
       sailShip(e, wdt, steer, 0);
@@ -444,7 +450,7 @@ function updateHud() {
   $('c-dir').textContent = `blowing ${dirs[Math.round(deg / 45) % 8]}`;
   $('c-arrow').style.transform = `rotate(${deg}deg)`;
   const p = G.mode === 'play' ? nearestPort(s) : null;
-  if (p) toast(`⚓ ${p.name} within hail — press E to dock and trade.`, 0.6);
+  if (p && G.messageT <= 0) toast(`⚓ ${p.name} within hail — press E to dock and trade.`, 2.5);
 }
 
 // ---- deterministic screenshot scenes ---------------------------------------
